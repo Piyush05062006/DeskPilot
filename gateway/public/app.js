@@ -536,5 +536,20 @@ fetch('/config').then((res) => res.json()).then(({ storeName, demo }) => {
   $('auth-tabs').hidden = !demo;
 }).catch(() => {});
 
-if (token) enter().catch(logout);
-else show('login-view');
+// A link from the store's website signs the customer in.
+async function start() {
+  const ticket = new URLSearchParams(location.hash.slice(1)).get('sso');
+  if (ticket) {
+    history.replaceState(null, '', location.pathname);
+    logout();
+    try {
+      ({ token } = await api('/auth/sso', { ticket }));
+      sessionStorage.setItem('token', token);
+    } catch (err) {
+      $('login-error').textContent = err.message;
+    }
+  }
+  if (token) enter().catch(logout);
+  else show('login-view');
+}
+start();

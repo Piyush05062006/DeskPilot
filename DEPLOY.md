@@ -39,6 +39,7 @@ Only on `gateway`:
     REDIS_URL              # optional
     TRUST_PROXY=1          # when the platform puts its own proxy in front
     ADMIN_EMAIL  ADMIN_PASSWORD
+    STORE_API_KEY          # optional, 32+ characters: order sync and sign-in links
 
 Then run this once, as a one-off job or shell command on `gateway`. It creates the tables
 and your admin account:

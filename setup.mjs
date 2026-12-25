@@ -51,6 +51,8 @@ COMPOSE_PROFILES=${domain ? 'https' : ''}
 
 # Generated. Keep this file private.
 JWT_SECRET=${secret()}
+# Give this only to your store's server, to sync orders and sign customers in.
+STORE_API_KEY=${secret()}
 MYSQL_ROOT_PASSWORD=${secret()}
 MYSQL_APP_PASSWORD=${secret()}
 MONGO_PASSWORD=${secret()}

@@ -10,6 +10,8 @@ export const config = {
   jwtSecret: required('JWT_SECRET'),
   agentUrl: process.env.AGENT_URL || 'http://127.0.0.1:8000',
   redisUrl: process.env.REDIS_URL || '',
+  // Lets the store's own server sync data and sign customers in. Empty switches it off.
+  storeApiKey: process.env.STORE_API_KEY || '',
   storeName: process.env.STORE_NAME || 'DeskPilot',
   // Demo mode seeds sample data and lets anyone register. Turn it off for a real store.
   demoData: (process.env.DEMO_DATA || '').toLowerCase() === 'true',

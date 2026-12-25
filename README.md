@@ -13,6 +13,7 @@ from real order data and the store's own documents. Anything involving a refund 
 | Ask about orders, returns and warranty | Upload policies (PDF, Word, text) |
 | Request a refund in chat | Upload customers and orders (CSV) |
 | Talk to a human and get a reply | Answer customer questions |
+| Open support from the store's site, already signed in | Orders sync from the store's system |
 
 | Customer page | Admin page |
 |---|---|
@@ -81,6 +82,65 @@ Things to ask: *"Can I return order 1?"*, *"Is there a guarantee on headphones?"
 
 To put it online with HTTPS or use managed databases, see [DEPLOY.md](DEPLOY.md).
 
+## For the store's developer
+"Developer" means whoever maintains the store's website. They don't need a DeskPilot account and
+don't change DeskPilot's code. They add a few lines to the **store's own server**, so that orders
+sync and customers are signed in automatically. A store without a developer can upload CSV files.
+
+| Who | Does what |
+|---|---|
+| Store admin | runs setup, deploys DeskPilot, uploads policies, handles refunds and questions |
+| Store developer | connects the store's website using the `STORE_API_KEY` from DeskPilot's `.env` |
+
+Developer checklist:
+1. Keep `STORE_API_KEY` in the store server's environment variables.
+2. Call `/sync` when a customer signs up or orders, and when an order's status changes.
+3. Make the store's **Support** button request a sign-in link and redirect to it.
+4. Send existing orders once, by CSV upload or a one-time script.
+
+```
+Your store  ──new or changed order──▶  DeskPilot
+Your store  ──"sign this customer in"──▶  DeskPilot  ──▶  link for the customer
+```
+
+```js
+const DESKPILOT = 'https://support.yourstore.com';
+
+async function deskpilot(path, body) {
+  const res = await fetch(DESKPILOT + path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${process.env.STORE_API_KEY}` },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error);
+  return data;
+}
+
+// 1. When someone signs up or orders, and whenever an order changes:
+await deskpilot('/sync', {
+  customers: [{ email: 'priya@example.com', name: 'Priya' }],
+  orders: [{
+    order_id: 1001,
+    customer_email: 'priya@example.com',
+    status: 'shipped',            // processing, shipped, delivered or cancelled
+    ordered_on: '2026-12-20',
+    delivered_on: '',             // required when delivered
+    items: [{ product: 'Desk Lamp', category: 'home', quantity: 1, unit_price: 1299 }],
+  }],
+});
+
+// 2. When your logged-in customer clicks "Support", redirect them here:
+const { path } = await deskpilot('/sync/login-link', { email: 'priya@example.com' });
+const supportUrl = DESKPILOT + path; // works once, for 60 seconds
+```
+
+- Send **all** items of an order each time. `order_id` must be a number.
+- One wrong entry means nothing from that request is saved.
+- Retry failed calls, or that order will be missing.
+- Keep the key on your server only. Anyone who has it can sign in as any customer.
+- Your server needs HTTPS access to DeskPilot.
+
 ## What I built
 - A **multi-agent graph** in LangGraph: supervisor, three specialists, writer and reviewer.
 - **Human-in-the-loop refunds:** the workflow pauses, is saved in MongoDB and resumes on approval.
@@ -88,6 +148,7 @@ To put it online with HTTPS or use managed databases, see [DEPLOY.md](DEPLOY.md)
 - **Security:** JWT login, bcrypt passwords, each customer sees only their own data, and business
   rules live in code so the AI cannot change them.
 - **Rate limiting:** a sliding window counter with an atomic Redis Lua script.
+- **Store integration:** an API that syncs orders, with one-time sign-in links.
 - A **web app** for customers and admins, Docker setup and automated tests.
 
 ## Evaluation
@@ -106,6 +167,7 @@ ran once, so treat them as a smoke test. Run it again with `python -m eval.run_e
 | Login, register, password change | 20 per 15 minutes | IP address |
 | Chat | 10 per minute | user |
 | Talk to a human | 5 per hour | user |
+| Sign-in link exchange | counted with login | IP address |
 
 ## Development
 Without Docker you need Node 24, Python 3.13, MySQL 8 and MongoDB running locally.

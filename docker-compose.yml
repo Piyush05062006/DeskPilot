@@ -25,6 +25,7 @@ x-gateway-env: &gateway-env
   AGENT_URL: http://agent:8000
   HOST: 0.0.0.0
   REDIS_URL: redis://redis:6379
+  STORE_API_KEY: ${STORE_API_KEY:-}
   TRUST_PROXY: ${DOMAIN:+1}
 
 services:

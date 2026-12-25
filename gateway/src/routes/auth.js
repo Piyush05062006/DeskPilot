@@ -1,5 +1,7 @@
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
+import jwt from 'jsonwebtoken';
+import { linkSecret, useOnce } from '../ssoLink.js';
 import { ipKeyGenerator } from 'express-rate-limit';
 import { slidingWindowLimiter } from '../slidingWindow.js';
 import { pool } from '../db.js';
@@ -55,6 +57,21 @@ authRouter.post('/login', limiter, async (req, res) => {
   );
   const ok = await bcrypt.compare(password, user?.password_hash ?? DUMMY_HASH);
   if (!user || !ok) return res.status(401).json({ error: 'Invalid email or password' });
+  res.json({ token: signToken(user) });
+});
+
+// Exchanges a sign-in link from the store for a normal login.
+authRouter.post('/sso', limiter, async (req, res) => {
+  const ticket = req.body?.ticket;
+  let claims;
+  try {
+    claims = jwt.verify(String(ticket), linkSecret, { algorithms: ['HS256'] });
+  } catch {
+    return res.status(401).json({ error: 'This sign-in link has expired' });
+  }
+  if (!(await useOnce(claims.jti))) return res.status(401).json({ error: 'This sign-in link was already used' });
+  const [[user]] = await pool.execute("SELECT id, role FROM users WHERE id = ? AND role = 'customer'", [claims.sub]);
+  if (!user) return res.status(401).json({ error: 'Account not found' });
   res.json({ token: signToken(user) });
 });
 

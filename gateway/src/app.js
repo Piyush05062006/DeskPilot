@@ -4,6 +4,7 @@ import { authRouter } from './routes/auth.js';
 import { ordersRouter } from './routes/orders.js';
 import { chatRouter } from './routes/chat.js';
 import { ticketsRouter } from './routes/tickets.js';
+import { syncRouter } from './routes/sync.js';
 import { adminRouter } from './routes/admin.js';
 import { config } from './config.js';
 import { requireAuth, requireAdmin } from './middleware/auth.js';
@@ -14,6 +15,8 @@ if (config.trustProxy) app.set('trust proxy', 1);
 app.use('/admin/import', requireAuth, requireAdmin, express.json({ limit: '15mb' }));
 // Policy documents are larger than other requests.
 app.use('/admin/policies', requireAuth, requireAdmin, express.json({ limit: '2mb' }));
+// Has its own key check and body limit, so it comes before the general parser.
+app.use('/sync', syncRouter);
 app.use(express.json({ limit: '10kb' }));
 
 // The browser may only load scripts and styles from this server, and no site may frame it.

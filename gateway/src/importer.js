@@ -34,7 +34,7 @@ function date(text, row, column) {
   return value;
 }
 
-async function importCustomers(db, rows) {
+async function importCustomers(db, rows, passwordRequired) {
   for (const row of rows) {
     const email = row.email.toLowerCase();
     check(row.name && row.name.length <= 100, row, 'name is required (up to 100 characters)');
@@ -45,9 +45,13 @@ async function importCustomers(db, rows) {
       await db.execute('UPDATE users SET name = ? WHERE id = ?', [row.name, user.id]);
     } else {
       // The password is only used for new accounts, so re-importing never resets one.
-      check(row.password.length >= 10 && Buffer.byteLength(row.password) <= 72, row, 'password must be 10-72 characters');
-      await db.execute('INSERT INTO users (name, email, password_hash) VALUES (?, ?, ?)',
-        [row.name, email, await bcrypt.hash(row.password, 12)]);
+      // Synced customers sign in through the store, so they get a value no password matches.
+      let hash = 'no-password';
+      if (passwordRequired || row.password) {
+        check(row.password.length >= 10 && Buffer.byteLength(row.password) <= 72, row, 'password must be 10-72 characters');
+        hash = await bcrypt.hash(row.password, 12);
+      }
+      await db.execute('INSERT INTO users (name, email, password_hash) VALUES (?, ?, ?)', [row.name, email, hash]);
     }
   }
 }
@@ -103,13 +107,11 @@ async function importOrders(db, rows) {
   return orders.size;
 }
 
-// Either file may be left empty.
-export async function importStore(db, { customers = '', orders = '' }) {
-  const customerRows = readCsv(customers, 'customers file', CUSTOMER_COLUMNS);
-  const orderRows = readCsv(orders, 'orders file', ORDER_COLUMNS);
+// Saves everything or nothing.
+export async function importRows(db, customerRows, orderRows, { passwordRequired = true } = {}) {
   await db.beginTransaction();
   try {
-    await importCustomers(db, customerRows);
+    await importCustomers(db, customerRows, passwordRequired);
     const count = await importOrders(db, orderRows);
     await db.commit();
     return { customers: customerRows.length, orders: count };
@@ -117,4 +119,10 @@ export async function importStore(db, { customers = '', orders = '' }) {
     await db.rollback();
     throw err;
   }
+}
+
+// Either file may be left empty.
+export async function importStore(db, { customers = '', orders = '' }) {
+  return importRows(db, readCsv(customers, 'customers file', CUSTOMER_COLUMNS),
+    readCsv(orders, 'orders file', ORDER_COLUMNS));
 }
