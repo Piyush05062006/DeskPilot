@@ -1,0 +1,7 @@
+{
+  "python.defaultInterpreterPath": "${workspaceFolder}/agent-service/.venv/Scripts/python.exe",
+  "python.analysis.extraPaths": [
+    "${workspaceFolder}/agent-service",
+    "${workspaceFolder}/agent-service/.venv/Lib/site-packages"
+  ]
+}

@@ -1,0 +1,119 @@
+name: deskpilot
+
+
+x-app-db: &app-db
+  DB_HOST: mysql
+  DB_USER: deskpilot
+  DB_PASSWORD: ${MYSQL_APP_PASSWORD:?set MYSQL_APP_PASSWORD in .env}
+  DB_NAME: deskpilot
+  STORE_NAME: ${STORE_NAME:-DeskPilot}
+  RETURN_WINDOW_DAYS: ${RETURN_WINDOW_DAYS:-7}
+  DEMO_DATA: ${DEMO_DATA:-false}
+
+x-agent-env: &agent-env
+  <<: *app-db
+  JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+  MONGO_URI: mongodb://root:${MONGO_PASSWORD:?set MONGO_PASSWORD in .env}@mongo:27017/?authSource=admin
+  GROQ_API_KEY: ${GROQ_API_KEY:-}
+  GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-120b}
+
+x-gateway-env: &gateway-env
+  <<: *app-db
+  # The database connection stays on Docker's private network.
+  DB_ALLOW_PUBLIC_KEY: "true"
+  JWT_SECRET: ${JWT_SECRET}
+  AGENT_URL: http://agent:8000
+  HOST: 0.0.0.0
+  REDIS_URL: redis://redis:6379
+  TRUST_PROXY: ${DOMAIN:+1}
+
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD in .env}
+      MYSQL_DATABASE: deskpilot
+      MYSQL_USER: deskpilot
+      MYSQL_PASSWORD: ${MYSQL_APP_PASSWORD}
+    volumes: [mysql-data:/var/lib/mysql]
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD"]
+      interval: 5s
+      retries: 30
+
+  mongo:
+    image: mongo:8
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD}
+    volumes: [mongo-data:/data/db]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      retries: 30
+
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 30
+
+  # Run once on each start, then exit. Existing data is kept.
+  db-setup:
+    build: ./gateway
+    command: ["node", "db/setup.js"]
+    environment:
+      <<: *gateway-env
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-Password123!}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+    depends_on:
+      mysql: {condition: service_healthy}
+
+  policy-setup:
+    build: ./agent-service
+    command: ["python", "-m", "app.seed_policies"]
+    environment: *agent-env
+    depends_on:
+      mongo: {condition: service_healthy}
+
+  agent:
+    build: ./agent-service
+    restart: unless-stopped
+    environment: *agent-env
+    depends_on:
+      policy-setup: {condition: service_completed_successfully}
+      db-setup: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 5s
+      retries: 30
+
+  gateway:
+    build: ./gateway
+    restart: unless-stopped
+    environment: *gateway-env
+    # Only this computer can reach the app. No other service publishes a port.
+    ports: ["127.0.0.1:${APP_PORT:-4000}:4000"]
+    depends_on:
+      agent: {condition: service_healthy}
+      redis: {condition: service_healthy}
+
+  # Only with COMPOSE_PROFILES=https. Gets a certificate for DOMAIN and forwards to the app.
+  caddy:
+    image: caddy:2-alpine
+    profiles: [https]
+    restart: unless-stopped
+    command: ["caddy", "reverse-proxy", "--from", "${DOMAIN:-localhost}", "--to", "gateway:4000"]
+    ports: ["80:80", "443:443"]
+    volumes: [caddy-data:/data]
+    depends_on: [gateway]
+
+volumes:
+  mysql-data:
+  mongo-data:
+  caddy-data:

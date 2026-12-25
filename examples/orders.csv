@@ -1,0 +1,4 @@
+order_id,customer_email,status,ordered_on,delivered_on,product,category,quantity,unit_price
+1001,priya@yourstore.test,delivered,2026-12-18,2026-12-22,Desk Lamp,home,1,1299
+1001,priya@yourstore.test,delivered,2026-12-18,2026-12-22,USB Cable,electronics,2,199
+1002,kabir@yourstore.test,processing,2026-12-24,,Notebook Set,stationery,1,349

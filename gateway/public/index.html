@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DeskPilot Support</title>
+  <link rel="icon" href="/favicon.svg">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <img src="/favicon.svg" alt="" width="34" height="34">
+      <div>
+        <h1 id="store">DeskPilot</h1>
+        <span>Customer support</span>
+      </div>
+    </div>
+    <div id="account" hidden>
+      <span id="avatar" class="avatar" aria-hidden="true"></span>
+      <div class="who">
+        <strong id="who"></strong>
+        <span id="role"></span>
+      </div>
+      <button id="change-password" class="ghost">Change password</button>
+      <button id="logout" class="ghost">Log out</button>
+    </div>
+  </header>
+
+  <main id="login-view" class="auth" hidden>
+    <section class="hero">
+      <h2>Help with your orders, <em>in seconds.</em></h2>
+      <p>Ask in plain words. Our AI team checks your order and the store rules, then answers.</p>
+      <ul>
+        <li><span aria-hidden="true">📦</span> Track orders and check returns</li>
+        <li><span aria-hidden="true">🛡️</span> Ask about warranty and shipping</li>
+        <li><span aria-hidden="true">✅</span> Request refunds, approved by a real person</li>
+      </ul>
+    </section>
+
+    <section class="card auth-card">
+      <div id="auth-tabs" class="tabs" hidden>
+        <button type="button" id="tab-login" class="active">Log in</button>
+        <button type="button" id="tab-signup">Sign up</button>
+      </div>
+
+      <form id="login-form">
+        <h3>Welcome back</h3>
+        <label>Email <input id="email" type="email" required autocomplete="username" placeholder="you@example.com"></label>
+        <label>Password <input id="password" type="password" required autocomplete="current-password" placeholder="Your password"></label>
+        <button class="primary wide">Log in</button>
+        <p id="login-error" class="error" role="alert"></p>
+        <div id="demo" class="demo" hidden>
+          <span>Just exploring?</span>
+          <div>
+            <button type="button" id="demo-customer" class="soft">Try as customer</button>
+            <button type="button" id="demo-admin" class="soft">Try as admin</button>
+          </div>
+        </div>
+      </form>
+
+      <form id="signup-form" hidden>
+        <h3>Create your account</h3>
+        <label>Full name <input id="signup-name" required maxlength="100" autocomplete="name" placeholder="Your name"></label>
+        <label>Email <input id="signup-email" type="email" required autocomplete="email" placeholder="you@example.com"></label>
+        <label>Password <input id="signup-password" type="password" required minlength="8" maxlength="72" autocomplete="new-password" placeholder="At least 8 characters"></label>
+        <button class="primary wide">Create account</button>
+        <p id="signup-error" class="error" role="alert"></p>
+      </form>
+
+      <label class="check"><input type="checkbox" id="show-password"> Show password</label>
+    </section>
+  </main>
+
+  <main id="customer-view" class="columns" hidden>
+    <aside class="card">
+      <h2>My orders</h2>
+      <ul id="orders"></ul>
+    </aside>
+    <section class="card chat">
+      <div class="row">
+        <h2>Support chat</h2>
+        <button id="new-chat" class="soft">+ New chat</button>
+      </div>
+      <div id="messages" aria-live="polite"></div>
+      <div id="suggestions" class="chips"></div>
+      <form id="chat-form" class="composer">
+        <input id="message" maxlength="1000" placeholder="Ask about an order, return or warranty…" required autocomplete="off">
+        <button id="send" class="primary">Send ➤</button>
+      </form>
+    </section>
+  </main>
+
+  <main id="admin-view" hidden>
+    <div class="stats">
+      <div class="stat pending"><strong id="count-pending">0</strong><span>Waiting for you</span></div>
+      <div class="stat approved"><strong id="count-approved">0</strong><span>Approved</span></div>
+      <div class="stat rejected"><strong id="count-rejected">0</strong><span>Rejected</span></div>
+    </div>
+
+    <section class="card">
+      <div class="row">
+        <h2>Refund requests</h2>
+        <button id="refresh" class="soft">↻ Refresh</button>
+      </div>
+      <p id="admin-error" class="error" role="alert"></p>
+      <div class="scroll">
+        <table>
+          <thead>
+            <tr><th>ID</th><th>Order</th><th>Customer</th><th>Amount</th><th>Reason</th><th>Status</th><th>Action</th></tr>
+          </thead>
+          <tbody id="refunds"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Customers and orders</h2>
+      <p class="muted">Upload CSV files. Uploading again updates orders and never resets passwords.</p>
+      <form id="import-form">
+        <div class="files">
+          <label>Customers: name, email, password<input id="customers-file" type="file" accept=".csv"></label>
+          <label>Orders: order_id, customer_email, status, ordered_on, delivered_on, product, category, quantity, unit_price<input id="orders-file" type="file" accept=".csv"></label>
+        </div>
+        <button id="import-button" class="primary">Import</button>
+        <p id="import-status" role="status"></p>
+      </form>
+    </section>
+
+    <div class="policy-grid">
+      <section class="card">
+        <h2>Store policies</h2>
+        <p class="muted">The assistant answers from these.</p>
+        <ul id="policies"></ul>
+      </section>
+      <section class="card">
+        <h2>Add or update a policy</h2>
+        <p class="muted">Saving an existing title replaces it. Several files are saved at once, named after each file.</p>
+        <form id="policy-form">
+          <label>Upload documents (PDF, Word .docx, .txt, .md) <input id="policy-file" type="file" accept=".pdf,.docx,.txt,.md" multiple></label>
+          <label>Title <input id="policy-title" maxlength="100" required placeholder="Return Policy"></label>
+          <label>Text <textarea id="policy-body" rows="7" maxlength="500000" required placeholder="Write the rule in plain words"></textarea></label>
+          <button class="primary">Save policy</button>
+          <p id="policy-status" role="status"></p>
+        </form>
+      </section>
+    </div>
+  </main>
+
+  <dialog id="password-dialog" class="card">
+    <form id="password-form">
+      <h2>Change password</h2>
+      <label>Current password <input id="current-password" type="password" required autocomplete="current-password"></label>
+      <label>New password <input id="new-password" type="password" required minlength="10" maxlength="72" autocomplete="new-password"></label>
+      <p id="password-status" role="status"></p>
+      <div class="row">
+        <button type="button" id="password-close" class="soft">Close</button>
+        <button class="primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="/app.js"></script>
+</body>
+</html>

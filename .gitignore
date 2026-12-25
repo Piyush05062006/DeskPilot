@@ -1,0 +1,9 @@
+node_modules/
+.env
+__pycache__/
+.venv/
+
+# real customer and order files
+data/
+
+.pytest_cache/
