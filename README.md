@@ -12,7 +12,8 @@ Each store runs its own copy, with its own database and Groq key. You need Docke
 4. Log in as your admin, then:
    - **Store policies:** type them or upload PDF, Word (`.docx`), `.txt` or `.md` files.
    - **Customers and orders:** upload two CSV files (format: see `examples/`).
-5. Give customers their login. They can change the password after logging in.
+5. Answer **Customer questions** (sent with "Talk to a human") on the same page.
+6. Give customers their login. They can change the password after logging in.
 
 ### Going online
 1. Use a server with Docker, and point your domain's DNS record to it.

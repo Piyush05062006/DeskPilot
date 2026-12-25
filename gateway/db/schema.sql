@@ -47,3 +47,14 @@ CREATE TABLE IF NOT EXISTS refunds (
   FOREIGN KEY (order_id) REFERENCES orders(id),
   FOREIGN KEY (approved_by) REFERENCES users(id)
 );
+
+CREATE TABLE IF NOT EXISTS tickets (
+  id            INT AUTO_INCREMENT PRIMARY KEY,
+  user_id       INT NOT NULL,
+  message       VARCHAR(1000) NOT NULL,
+  reply         VARCHAR(2000) NULL,
+  status        ENUM('open', 'answered') NOT NULL DEFAULT 'open',
+  created_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (user_id) REFERENCES users(id),
+  INDEX (user_id)
+);

@@ -6,6 +6,12 @@ let conversationId = null;
 let shownOrders = '';
 let shownRefunds = '';
 let refundStates = new Map();
+let ticketStates = new Map();
+let shownQuestions = '';
+const drafts = new Map(); // half-typed replies survive a refresh of the list
+const waiting = { refunds: 0, questions: 0 };
+let storeTitle = document.title;
+let lastQuestion = '';
 
 async function api(path, body) {
   const res = await fetch(path, {
@@ -39,6 +45,14 @@ function logout() {
   shownOrders = '';
   shownRefunds = '';
   refundStates = new Map();
+  ticketStates = new Map();
+  shownQuestions = '';
+  lastQuestion = '';
+  drafts.clear();
+  Object.assign(waiting, { refunds: 0, questions: 0 });
+  updateTitle();
+  $('human-dialog').close();
+  for (const id of ['tickets', 'questions']) $(id).replaceChildren();
   sessionStorage.removeItem('token');
   for (const id of ['orders', 'refunds', 'policies']) $(id).replaceChildren();
   $('policy-form').reset();
@@ -56,12 +70,13 @@ async function enter() {
   $('avatar').textContent = user.name.charAt(0).toUpperCase();
   if (user.role === 'admin') {
     show('admin-view');
-    await Promise.all([loadRefunds(), loadPolicies()]);
+    await Promise.all([loadRefunds(), loadQuestions(), loadPolicies()]);
   } else {
     show('customer-view');
     greet(user.name);
     await loadHistory();
     await loadOrders();
+    await loadTickets();
   }
 }
 
@@ -82,6 +97,70 @@ async function loadHistory() {
   } finally {
     $('send').disabled = false;
   }
+}
+
+// The admin sees how much is waiting even from another browser tab.
+function updateTitle() {
+  const count = waiting.refunds + waiting.questions;
+  document.title = count ? `(${count}) ${storeTitle}` : storeTitle;
+}
+
+async function loadTickets() {
+  const tickets = await api('/tickets');
+  for (const t of tickets) {
+    if (ticketStates.get(t.id) === 'open' && t.status === 'answered') {
+      addBubble(`Our team replied: ${t.reply}`, 'bot');
+    }
+  }
+  ticketStates = new Map(tickets.map((t) => [t.id, t.status]));
+  $('tickets-title').hidden = !tickets.length;
+  $('tickets').replaceChildren(...tickets.map((t) => {
+    const item = el('li');
+    item.append(el('span', t.status === 'open' ? 'Waiting' : 'Answered', `badge ${t.status === 'open' ? 'pending' : 'approved'}`), el('p', t.message));
+    if (t.reply) item.append(el('p', `Reply: ${t.reply}`, 'muted'));
+    return item;
+  }));
+}
+
+async function loadQuestions() {
+  const questions = await api('/admin/tickets');
+  waiting.questions = questions.filter((q) => q.status === 'open').length;
+  updateTitle();
+  if (JSON.stringify(questions) === shownQuestions) return;
+  shownQuestions = JSON.stringify(questions);
+  const typing = document.activeElement?.dataset.ticket;
+  $('questions').replaceChildren(...questions.map((q) => {
+    const item = el('li');
+    item.append(el('strong', `${q.customer} (${q.email})`), el('p', q.message));
+    if (q.status === 'answered') {
+      item.append(el('p', `Your reply: ${q.reply}`, 'muted'));
+      return item;
+    }
+    const box = el('textarea');
+    box.rows = 2;
+    box.maxLength = 2000;
+    box.placeholder = 'Type your reply';
+    box.dataset.ticket = q.id;
+    box.value = drafts.get(q.id) || '';
+    box.addEventListener('input', () => drafts.set(q.id, box.value));
+    const button = el('button', 'Send reply', 'primary');
+    const error = el('p', '', 'error');
+    button.addEventListener('click', async () => {
+      button.disabled = true;
+      try {
+        await api(`/admin/tickets/${q.id}/reply`, { reply: box.value });
+        drafts.delete(q.id);
+        await loadQuestions();
+      } catch (err) {
+        error.textContent = err.message;
+        button.disabled = false;
+      }
+    });
+    item.append(box, button, error);
+    return item;
+  }));
+  if (!questions.length) $('questions').append(el('li', 'No questions waiting.', 'muted'));
+  if (typing) document.querySelector(`[data-ticket="${typing}"]`)?.focus();
 }
 
 function ask(question) {
@@ -162,6 +241,8 @@ async function loadRefunds() {
     row.append(actions);
     return row;
   }));
+  waiting.refunds = refunds.filter((r) => r.status === 'pending').length;
+  updateTitle();
   for (const state of ['pending', 'approved', 'rejected']) {
     $(`count-${state}`).textContent = refunds.filter((r) => r.status === state).length;
   }
@@ -324,6 +405,24 @@ $('import-form').addEventListener('submit', async (event) => {
   }
 });
 
+$('human').addEventListener('click', () => {
+  $('human-message').value = lastQuestion;
+  $('human-status').textContent = '';
+  $('human-dialog').showModal();
+});
+$('human-close').addEventListener('click', () => $('human-dialog').close());
+$('human-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  try {
+    await api('/tickets', { message: $('human-message').value });
+    $('human-dialog').close();
+    addBubble('Sent to our team. Their reply will appear here.', 'bot');
+    await loadTickets();
+  } catch (err) {
+    $('human-status').textContent = err.message;
+  }
+});
+
 $('change-password').addEventListener('click', () => {
   $('password-form').reset();
   $('password-status').textContent = '';
@@ -388,25 +487,26 @@ $('chat-form').addEventListener('submit', async (event) => {
   event.preventDefault();
   const message = $('message').value.trim();
   if (!message || $('send').disabled) return;
+  lastQuestion = message;
   addBubble(message, 'user');
   $('message').value = '';
   $('send').disabled = true;
-  const waiting = addBubble('Checking your order and our policies…', 'bot thinking');
+  const pendingBubble = addBubble('Checking your order and our policies…', 'bot thinking');
   try {
     const data = await api('/chat', { message, ...(conversationId && { conversation_id: conversationId }) });
     conversationId = data.conversation_id;
-    waiting.textContent = data.reply;
-    waiting.className = 'bubble bot';
+    pendingBubble.textContent = data.reply;
+    pendingBubble.className = 'bubble bot';
     if (data.agents.length) {
       const trace = el('div', undefined, 'trace');
       trace.append(...data.agents.map((agent) => el('span', agent.replace('_', ' '))));
-      waiting.append(trace);
+      pendingBubble.append(trace);
     }
     $('messages').scrollTop = $('messages').scrollHeight;
     await loadOrders();
   } catch (err) {
-    waiting.textContent = err.message;
-    waiting.className = 'bubble failed';
+    pendingBubble.textContent = err.message;
+    pendingBubble.className = 'bubble failed';
   } finally {
     $('send').disabled = false;
     $('message').focus();
@@ -421,16 +521,17 @@ $('refresh').addEventListener('click', () => { $('admin-error').textContent = ''
 
 // New requests and decisions appear without reloading the page.
 setInterval(() => {
-  if (!token || document.hidden) return;
-  if (!$('admin-view').hidden) loadRefunds().catch(() => {});
-  if (!$('customer-view').hidden) loadOrders().catch(() => {});
+  if (!token || (document.hidden && $('admin-view').hidden)) return;
+  if (!$('admin-view').hidden) Promise.all([loadRefunds(), loadQuestions()]).catch(() => {});
+  if (!$('customer-view').hidden) Promise.all([loadOrders(), loadTickets()]).catch(() => {});
 }, 10_000);
 $('logout').addEventListener('click', logout);
 
 // Sign up and demo logins exist only in demo mode.
 fetch('/config').then((res) => res.json()).then(({ storeName, demo }) => {
   $('store').textContent = storeName;
-  document.title = `${storeName} Support`;
+  storeTitle = `${storeName} Support`;
+  updateTitle();
   $('demo').hidden = !demo;
   $('auth-tabs').hidden = !demo;
 }).catch(() => {});

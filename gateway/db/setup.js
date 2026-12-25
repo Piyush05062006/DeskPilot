@@ -25,7 +25,7 @@ if (count > 0 && !reset) {
 }
 
 // Child tables first, so foreign keys are not violated.
-for (const table of ['refunds', 'order_items', 'orders', 'products', 'users']) {
+for (const table of ['tickets', 'refunds', 'order_items', 'orders', 'products', 'users']) {
   await db.query(`DELETE FROM ${table}`);
   await db.query(`ALTER TABLE ${table} AUTO_INCREMENT = 1`);
 }

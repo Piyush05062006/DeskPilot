@@ -48,6 +48,28 @@ adminRouter.post('/import', async (req, res) => {
   }
 });
 
+adminRouter.get('/tickets', async (req, res) => {
+  const [tickets] = await pool.execute(
+    `SELECT t.id, u.name AS customer, u.email, t.message, t.reply, t.status, t.created_at
+     FROM tickets t JOIN users u ON u.id = t.user_id
+     ORDER BY t.status = 'open' DESC, t.id DESC LIMIT 50`,
+  );
+  res.json(tickets);
+});
+
+adminRouter.post('/tickets/:id/reply', async (req, res) => {
+  const { reply } = req.body ?? {};
+  if (!/^\d+$/.test(req.params.id) || typeof reply !== 'string' || !reply.trim() || reply.length > 2000) {
+    return res.status(400).json({ error: 'Reply required (1-2000 characters)' });
+  }
+  const [result] = await pool.execute(
+    "UPDATE tickets SET reply = ?, status = 'answered' WHERE id = ? AND status = 'open'",
+    [reply.trim(), req.params.id],
+  );
+  if (!result.affectedRows) return res.status(409).json({ error: 'Already answered or not found' });
+  res.json({ answered: true });
+});
+
 adminRouter.get('/refunds', async (req, res) => {
   const [refunds] = await pool.execute(
     `SELECT r.id, r.order_id, u.name AS customer, r.amount, r.reason, r.status, r.created_at

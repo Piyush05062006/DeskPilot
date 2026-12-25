@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { authRouter } from './routes/auth.js';
 import { ordersRouter } from './routes/orders.js';
 import { chatRouter } from './routes/chat.js';
+import { ticketsRouter } from './routes/tickets.js';
 import { adminRouter } from './routes/admin.js';
 import { config } from './config.js';
 import { requireAuth, requireAdmin } from './middleware/auth.js';
@@ -28,6 +29,7 @@ app.get('/config', (req, res) => res.json({ storeName: config.storeName, demo: c
 app.use('/auth', authRouter);
 app.use('/orders', ordersRouter);
 app.use('/chat', chatRouter);
+app.use('/tickets', ticketsRouter);
 app.use('/admin', adminRouter);
 
 app.use((err, req, res, next) => {

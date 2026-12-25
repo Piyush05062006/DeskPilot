@@ -133,3 +133,8 @@ dialog { width: min(400px, 92vw); }
 dialog::backdrop { background: #11182780; }
 dialog .row { margin-top: 12px; }
 @media (max-width: 820px) { .files { grid-template-columns: 1fr; } }
+
+#tickets-title { margin-top: 18px; }
+#tickets li, #questions li { padding: 12px 0; border-top: 1px solid var(--line); font-size: .9rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+#tickets p, #questions p { margin: 6px 0; }
+#questions textarea { margin: 0 0 8px; }

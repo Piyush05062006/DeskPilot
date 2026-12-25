@@ -64,3 +64,26 @@ test('customers cannot use admin routes', async () => {
   assert.equal((await call('/admin/refunds', { auth: token })).status, 403);
   assert.equal((await call('/admin/refunds/1/decision', { auth: token, body: { approve: true } })).status, 403);
 });
+
+test('a customer can reach a person, and only they see the reply', async () => {
+  const login = async (email) => (await (await call('/auth/login', { body: { email, password: 'Password123!' } })).json()).token;
+  const admin = await login('admin@example.com');
+  const other = await login('rohan@example.com');
+  const created = await call('/tickets', { auth: token, body: { message: 'ZZ test question' } });
+  assert.equal(created.status, 201);
+  const { id } = await created.json();
+  try {
+    assert.equal((await call('/admin/tickets', { auth: token })).status, 403);
+    const listed = await (await call('/admin/tickets', { auth: admin })).json();
+    assert.ok(listed.some((t) => t.id === id && t.status === 'open'));
+    const reply = () => call(`/admin/tickets/${id}/reply`, { auth: admin, body: { reply: 'ZZ test reply' } });
+    assert.equal((await reply()).status, 200);
+    assert.equal((await reply()).status, 409);
+    const mine = await (await call('/tickets', { auth: token })).json();
+    assert.equal(mine.find((t) => t.id === id).reply, 'ZZ test reply');
+    const theirs = await (await call('/tickets', { auth: other })).json();
+    assert.ok(!theirs.some((t) => t.id === id));
+  } finally {
+    await pool.execute('DELETE FROM tickets WHERE id = ?', [id]);
+  }
+});

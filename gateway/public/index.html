@@ -76,11 +76,16 @@
     <aside class="card">
       <h2>My orders</h2>
       <ul id="orders"></ul>
+      <h2 id="tickets-title" hidden>Messages to support</h2>
+      <ul id="tickets"></ul>
     </aside>
     <section class="card chat">
       <div class="row">
         <h2>Support chat</h2>
-        <button id="new-chat" class="soft">+ New chat</button>
+        <div>
+          <button id="human" class="ghost">🙋 Talk to a human</button>
+          <button id="new-chat" class="soft">+ New chat</button>
+        </div>
       </div>
       <div id="messages" aria-live="polite"></div>
       <div id="suggestions" class="chips"></div>
@@ -127,6 +132,12 @@
       </form>
     </section>
 
+    <section class="card">
+      <h2>Customer questions</h2>
+      <p class="muted">Sent with “Talk to a human”.</p>
+      <ul id="questions"></ul>
+    </section>
+
     <div class="policy-grid">
       <section class="card">
         <h2>Store policies</h2>
@@ -146,6 +157,19 @@
       </section>
     </div>
   </main>
+
+  <dialog id="human-dialog" class="card">
+    <form id="human-form">
+      <h2>Talk to a human</h2>
+      <p class="muted">Our team will reply here.</p>
+      <label>Your message <textarea id="human-message" rows="4" maxlength="1000" required></textarea></label>
+      <p id="human-status" class="error" role="alert"></p>
+      <div class="row">
+        <button type="button" id="human-close" class="soft">Close</button>
+        <button class="primary">Send</button>
+      </div>
+    </form>
+  </dialog>
 
   <dialog id="password-dialog" class="card">
     <form id="password-form">
